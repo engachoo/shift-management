@@ -795,11 +795,11 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;background:#eef
     <div id="circularView" style="display:none">
       <div class="ci-list">
         <div class="ci-list-hdr">
-          <h3>📝 承認申請</h3>
-          <div style="display:flex;gap:6px;align-items:center">
-            <button id="ciArchiveBtn" class="btn-new" onclick="ciArchiveOld()" title="古い承認済み申請をアーカイブしてデータ容量を削減" style="display:none;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:11px;padding:3px 8px">🗄 整理</button>
-            <button id="ciRestoreBtn" class="btn-new" onclick="ciRestoreFromArchive()" title="アーカイブから申請を復元" style="display:none;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:11px;padding:3px 8px">🔄 復元</button>
-            <button onclick="openCiModal()" style="background:#1a56db;color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.5px">＋ 新規申請</button>
+          <h3 style="white-space:nowrap;flex:0 0 auto">📝 承認申請</h3>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+            <button id="ciArchiveBtn" class="btn-new" onclick="ciArchiveOld()" title="古い承認済み申請をアーカイブしてデータ容量を削減" style="display:none;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:11px;padding:3px 8px;white-space:nowrap">🗄 整理</button>
+            <button id="ciRestoreBtn" class="btn-new" onclick="ciRestoreFromArchive()" title="アーカイブから申請を復元" style="display:none;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:11px;padding:3px 8px;white-space:nowrap">🔄 復元</button>
+            <button onclick="openCiModal()" style="background:#1a56db;color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.5px;white-space:nowrap">＋ 新規申請</button>
           </div>
         </div>
         <!-- 定期アーカイブリマインダー（管理者のみ・3ヶ月ごと） -->
@@ -8249,7 +8249,8 @@ function renderCiList(){
   // 復元ボタン：アーカイブにデータがある場合のみ管理者に表示
   if(restoreBtn){
     const canArch=hasPerm('system_settings');
-    const archCount=(load('circulars_archive',[])).length;
+    const _curIds=new Set(load('circulars',[]).map(c=>c&&c.id));
+    const archCount=(load('circulars_archive',[])).filter(c=>c&&!_curIds.has(c.id)).length;
     restoreBtn.style.display=(canArch && archCount>0)?'':'none';
     if(canArch && archCount>0){
       restoreBtn.textContent=`🔄 復元（${archCount}件）`;
@@ -9042,10 +9043,13 @@ function ciRestoreFromArchive(){
   // 作成日順でソート
   merged.sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
   save('circulars', merged);
-  // アーカイブをクリア
-  save('circulars_archive', []);
+  // 墓標から外す（復元した申請が古いタブの影響で消えないように）
+  const rid=new Set(toRestore.map(c=>String(c.id)));
+  const tombs=load('_tomb_circulars',[]);
+  if(tombs.some(id=>rid.has(String(id)))) save('_tomb_circulars', tombs.filter(id=>!rid.has(String(id))));
+  // アーカイブは消さずに控えとして残す（データ消失防止）
   renderCiList();
-  alert(`✅ ${toRestore.length} 件を復元しました。\nアーカイブはクリアされました。`);
+  alert(`✅ ${toRestore.length} 件を復元しました。\n（アーカイブの控えはそのまま残してあります）`);
 }
 
 // =========================================================
